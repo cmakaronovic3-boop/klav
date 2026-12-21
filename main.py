@@ -31,8 +31,8 @@ def use_font(i):
     if os.path.exists(f): LabelBase.register('Roboto', f)
 use_font(1)
 
-SENT = {'ru': [s.strip() for s in '''Утром над рекой стоял густой туман.|Кот спит на тёплом окне и видит сны.|Мы вышли из дома, когда город ещё спал.|Хорошая привычка начинается с малого шага.|Дождь стучал по крыше до самого вечера.|Если спешить, ошибок станет только больше.|Старый маяк светил кораблям каждую ночь.|Она открыла книгу и забыла о времени.|Точность важнее скорости, скорость придёт позже.|Горячий чай согревает в холодный день.|Поезд медленно тронулся и увёз нас к морю.|Каждый день пальцы запоминают клавиши всё лучше.|Ветер принёс запах соли, водорослей и свободы.|Программист долго искал ошибку и нашёл лишнюю запятую.'''.split('|')],
-        'en': '''The morning fog was slowly leaving the river.|A small cat sleeps near the warm window.|Good habits start with one tiny step.|Rain kept tapping on the roof all night.|Accuracy comes first and speed will follow.|The old lighthouse guided ships through the dark.|She opened a book and forgot about the time.|Every day your fingers remember the keys better.|The train left the station and headed to the sea.|A quiet room helps you focus on the work.'''.split('|')}
+SENT = {'ru': [s.strip() for s in '''Когда взошло солнце, город начал просыпаться.|Я открыл окно, и в комнату ворвался свежий воздух.|Если не торопиться, пальцы сами найдут нужные клавиши.|Мы шли по берегу, слушали волны и молчали.|Бабушка испекла пирог, поэтому весь дом пах яблоками.|Он долго думал, но всё же решил поехать.|Зимой темнеет рано, зато вечера становятся уютнее.|Пока чайник закипал, она успела прочитать письмо.|Собака радостно залаяла, увидев хозяина у калитки.|Учиться никогда не поздно, особенно если тебе интересно.|Утром над рекой стоял густой туман.|Кот спит на тёплом окне и видит сны.|Мы вышли из дома, когда город ещё спал.|Хорошая привычка начинается с малого шага.|Дождь стучал по крыше до самого вечера.|Если спешить, ошибок станет только больше.|Старый маяк светил кораблям каждую ночь.|Она открыла книгу и забыла о времени.|Точность важнее скорости, скорость придёт позже.|Горячий чай согревает в холодный день.|Поезд медленно тронулся и увёз нас к морю.|Каждый день пальцы запоминают клавиши всё лучше.|Ветер принёс запах соли, водорослей и свободы.|Программист долго искал ошибку и нашёл лишнюю запятую.'''.split('|')],
+        'en': '''When the sun rose, the town began to wake up.|I opened the window, and fresh air filled the room.|If you take your time, your fingers will find the keys.|He thought for a while, but decided to go.|The morning fog was slowly leaving the river.|A small cat sleeps near the warm window.|Good habits start with one tiny step.|Rain kept tapping on the roof all night.|Accuracy comes first and speed will follow.|The old lighthouse guided ships through the dark.|She opened a book and forgot about the time.|Every day your fingers remember the keys better.|The train left the station and headed to the sea.|A quiet room helps you focus on the work.'''.split('|')}
 TEXTS = {'Море': 'Море было тихим и светлым. Волны лениво набегали на берег и уходили назад, оставляя мокрые камни. Вдали медленно шёл корабль, а над ним кружили чайки. Хотелось сидеть так долго и ни о чём не думать.',
          'Космос': 'Ракета поднялась над степью и быстро превратилась в яркую точку. За тонкой стенкой корабля начиналась огромная тишина. Звёзды не мигали, а Земля казалась маленьким голубым шаром, на котором уместилась вся наша жизнь.',
          'Город': 'Вечерний город зажигает окна одно за другим. Трамвай звенит на повороте, из пекарни пахнет свежим хлебом, дети спорят, чья очередь держать мяч. Обычный день подходит к концу и обещает вернуться завтра.',
@@ -46,7 +46,8 @@ def dotline(x1, y1, x2, y2, step=None):
 def dotrect(w):
     return (dotline(w.x, w.y, w.right, w.y) + dotline(w.right, w.y, w.right, w.top) +
             dotline(w.right, w.top, w.x, w.top) + dotline(w.x, w.top, w.x, w.y))
-def eq(a, b): return a.lower().replace('ё', 'е') == b.lower().replace('ё', 'е')
+def norm(c): return c.lower().replace('ё', 'е').replace('—', '-').replace('–', '-').replace('«', '"').replace('»', '"')
+def eq(a, b): return norm(a) == norm(b)
 def make_text(n=None):
     src, lv = CFG['src'], CFG['level']
     if src == 'own' or src == 'text':
@@ -57,13 +58,24 @@ def make_text(n=None):
         p = sorted(p, key=len); h = len(p) // 2
         p = p[:h] if lv == 'easy' else p[h:] if lv in ('hard', 'pro') else p
         t = ' '.join(random.choice(p) for _ in range(n or CFG['sents']))
+    elif CFG['marks']:
+        p = SENT['ru'] if CFG['lang'] == 'ru' else SENT['en'] if CFG['lang'] == 'en' else SENT['ru'] + SENT['en']
+        p = sorted(p, key=len); h = len(p) // 2
+        p = p[:h] if lv == 'easy' else p[h:] if lv in ('hard', 'pro') else p
+        n = n or CFG['words']; out = []; bag = []
+        while len(out) < n:
+            if not bag: bag = random.sample(p, len(p))
+            out += bag.pop().split()
+        out = out[:n]; out[-1] = out[-1].rstrip(',.!?;:-') + '.'
+        if CFG['nums'] or lv == 'pro':
+            for i in range(3, n, 9): out.insert(i, str(random.randint(0, 2999)))
+        return ' '.join(out)
     else:
         out = gen(n or CFG['words'])
         for i in range(len(out)):
             if (CFG['nums'] or lv == 'pro') and random.random() < .12: out[i] = str(random.randint(0, 2999))
-            if (CFG['punct'] or lv == 'pro') and random.random() < .18: out[i] += random.choice(',.!?;:')
         return ' '.join(out)
-    if not CFG['punct'] and lv != 'pro': t = ' '.join(''.join(c for c in t if c.isalnum() or c in ' -').split())
+    if not CFG['marks']: t = ' '.join(''.join(c for c in t if c.isalnum() or c in ' -').split())
     return t
 def ask(title, value, done, multi=False):
     a = App.get_running_app(); mv = ModalView(size_hint=(.92, .7 if multi else .35), pos_hint={'top': .97}, background='', background_color=a.bg, auto_dismiss=False)
@@ -88,7 +100,7 @@ G = {k: v.split() for k, v in G.items()}
 SPR = {'spring': (.7, 170), 'soft': (1, 55), 'snap': (.45, 900), 'none': (1, 100000)}
 CFG = dict(kb='system', lang='ru', theme='dark', appear='scatter', spring='spring', speed=1, radius=.42,
            cell=1.0, grid=True, dots=30, dh=14, mode='normal', words=25, time=60, src='words', sents=3, level='mid',
-           text='Море', own='', punct=False, nums=False, strict=False, back=True, fs=20, lines=4, cursor='u',
+           text='Море', own='', marks=True, nums=False, strict=False, back=True, fs=20, lines=4, cursor='u',
            color='white', weight=1, bgdots=True, stats=True, spaces=False)
 HIST = []
 DOTS = []
@@ -482,7 +494,7 @@ ROWS = [('Клавиатура', 'kb', [('Системная', 'system'), ('Фи
         ('Строк на экране', 'lines', [('2', 2), ('3', 3), ('4', 4), ('6', 6)]),
         ('Курсор', 'cursor', [('Черта', 'u'), ('Зачерк', 's'), ('Двойной', 'box')]),
         ('Точки вместо пробелов', 'spaces', [('Вкл', True), ('Выкл', False)]),
-        ('Знаки препинания', 'punct', [('Вкл', True), ('Выкл', False)]),
+        ('Запятые и точки', 'marks', [('Вкл', True), ('Выкл', False)]),
         ('Числа в словах', 'nums', [('Вкл', True), ('Выкл', False)]),
         ('Строгий режим', 'strict', [('Вкл', True), ('Выкл', False)]),
         ('Разрешить стирать', 'back', [('Да', True), ('Нет', False)]),
@@ -512,7 +524,7 @@ class SetScr(Screen):
                 s.box.add_widget(TLabel(text=t, dim=True, left=True, size_hint_y=None, height=dp(22), font_size=dp(13)))
                 row = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(6)); bs = []
                 def pick(b, k=k, bs=bs):
-                    CFG[k] = b.val; save(); a = App.get_running_app(); a.dirty = a.dirty or k in ('lang', 'kb', 'punct', 'nums', 'strict', 'back')
+                    CFG[k] = b.val; save(); a = App.get_running_app(); a.dirty = a.dirty or k in ('lang', 'kb', 'marks', 'nums', 'strict', 'back')
                     for x in bs: x.sel = x.val == b.val; x.d()
                     if k in ('theme', 'color', 'bgdots'): a.theme()
                     refresh_all()
