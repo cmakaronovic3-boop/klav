@@ -300,7 +300,7 @@ class TypeScr(Screen):
                 b = Btn(n, s.pick); b.key, b.val = key, v; s.groups.append(b); box.add_widget(b)
         s.big = DotDisplay(); s.dt = DotDisplay(); s.da = DotDisplay(); s.strip = Strip(size_hint_y=None)
         s.stat = BoxLayout(size_hint_y=None, height=dp(72), spacing=dp(8))
-        for w, t in ((s.big, 'слов/мин'), (s.dt, 'время'), (s.da, 'точность')): s.stat.add_widget(cap(w, t))
+        for w, t in ((s.big, 'WPM'), (s.dt, 'время'), (s.da, 'точность')): s.stat.add_widget(cap(w, t))
         s.lab = TLabel(markup=True, halign='left', valign='top', padding=(dp(8), dp(8)))
         s.lab.bind(size=s.onsize); frame(s.lab); s.lab.bind(on_touch_down=lambda w, t: (w.collide_point(*t.pos) and s.focus()))
         s.hint = TLabel(dim=True, size_hint_y=None, height=dp(16), font_size=dp(9))
@@ -419,13 +419,14 @@ class TypeScr(Screen):
         s.finished = True; s.ti.focus = False
         if s.ev: s.ev.cancel(); s.ev = None
         r = dict(d=time.time(), m=CFG['mode'], n=CFG['time'] if ctl else len(s.text.split()), w=round(s.wpm(el)), a=s.acc(),
-                 t=round(el), k=len(s.typed.split()), e=s.total - s.good)
+                 t=round(el), k=len(s.typed.split()), e=s.total - s.good,
+                 c=round(s.wpm(el) * 5), rw=round(len(s.typed.split()) * 60 / el) if el >= 1 else 0)
         HIST.insert(0, r); del HIST[50:]; save(); s.result(r)
     def result(s, r):
-        a = App.get_running_app(); mv = ModalView(size_hint=(.9, .75), auto_dismiss=False, background='', background_color=a.bg, overlay_color=(0, 0, 0, .8))
+        a = App.get_running_app(); mv = ModalView(size_hint=(.9, .85), auto_dismiss=False, background='', background_color=a.bg, overlay_color=(0, 0, 0, .8))
         b = BoxLayout(orientation='vertical', padding=dp(16), spacing=dp(8)); dd = DotDisplay(size_hint_y=None, height=dp(130)); b.add_widget(dd)
-        b.add_widget(TLabel(text='слов в минуту', dim=True, size_hint_y=None, height=dp(24)))
-        for t in ('точность  %d%%' % r['a'], 'время  ' + fmt(r['t']), 'слов  %d' % r['k'], 'ошибок  %d' % r['e']): b.add_widget(TLabel(text=t))
+        b.add_widget(TLabel(text='WPM', dim=True, size_hint_y=None, height=dp(24)))
+        for t in ('слов в минуту  %d' % r['rw'], 'знаков в минуту  %d' % r['c'], 'точность  %d%%' % r['a'], 'время  ' + fmt(r['t']), 'слов  %d' % r['k'], 'ошибок  %d' % r['e']): b.add_widget(TLabel(text=t))
         b.add_widget(Btn('Ещё раз', lambda x: (mv.dismiss(), s.new()), size_hint_y=None, height=dp(46)))
         b.add_widget(Btn('Итоги', lambda x: (mv.dismiss(), s.new(), a.go('h')), size_hint_y=None, height=dp(46)))
         mv.add_widget(b); mv.open(); Clock.schedule_once(lambda *_: dd.set(str(r['w'])), .1)
@@ -449,7 +450,7 @@ class Card(ButtonBehavior, BoxLayout):
     def __init__(s, r, **kw):
         super().__init__(orientation='vertical', size_hint_y=None, height=dp(58), padding=dp(10), **kw); s.o = False
         kind = 'Обычная · %d сл.' % r['n'] if r['m'] == 'normal' else 'Контрольное · %d с' % r['n']
-        s.add_widget(TLabel(text='%d сл/мин   %s' % (r['w'], kind), left=True, size_hint_y=None, height=dp(38)))
+        s.add_widget(TLabel(text='%d WPM   %s' % (r['w'], kind), left=True, size_hint_y=None, height=dp(38)))
         s.det = TLabel(text='точность %d%%  ·  время %s\nслов %d  ·  ошибок %d\n%s' % (r['a'], fmt(r['t']), r['k'], r['e'], time.strftime('%d.%m %H:%M', time.localtime(r['d']))), dim=True, left=True)
         frame(s)
     def on_release(s):
@@ -477,7 +478,7 @@ class HistScr(Screen):
         if sig != s.sig:
             s.sig = sig; s.lst.clear_widgets(); s.ch.draw()
             best = max([r['w'] for r in HIST], default=0); l = HIST[:10]
-            s.info.text = 'лучшая %d · средняя %d' % (best, sum(r['w'] for r in l) / len(l)) if l else 'пока нет результатов'
+            s.info.text = 'лучшая %d · средняя %d WPM' % (best, sum(r['w'] for r in l) / len(l)) if l else 'пока нет результатов'
             if s.ev: s.ev.cancel()
             s.q = list(HIST); s.fill()
     def fill(s, *_):   # карточки добавляются порциями, чтобы не лагало
