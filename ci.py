@@ -9,6 +9,10 @@ SYSTEM_TOOLS = Path(os.environ['ANDROID_HOME']) / 'cmdline-tools/latest'
 APT = ('git zip unzip openjdk-17-jdk autoconf automake libtool libltdl-dev pkg-config '
        'zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev').split()
 
+# Gradle требует Java 17, а на раннере по умолчанию 11
+os.environ['JAVA_HOME'] = os.environ['JAVA_HOME_17_X64']
+os.environ['PATH'] = os.environ['JAVA_HOME'] + '/bin:' + os.environ['PATH']
+
 
 def run(*cmd, **kw):
     print('+', *cmd, flush=True)
