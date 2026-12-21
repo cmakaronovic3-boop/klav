@@ -46,7 +46,7 @@ def dotline(x1, y1, x2, y2, step=None):
 def dotrect(w):
     return (dotline(w.x, w.y, w.right, w.y) + dotline(w.right, w.y, w.right, w.top) +
             dotline(w.right, w.top, w.x, w.top) + dotline(w.x, w.top, w.x, w.y))
-def norm(c): return c.lower().replace('ё', 'е').replace('—', '-').replace('–', '-').replace('«', '"').replace('»', '"')
+def norm(c): return (c if CFG['caps'] else c.lower()).replace('Ё', 'Е').replace('ё', 'е').replace('—', '-').replace('–', '-').replace('«', '"').replace('»', '"')
 def eq(a, b): return norm(a) == norm(b)
 def make_text(n=None):
     src, lv = CFG['src'], CFG['level']
@@ -100,7 +100,7 @@ G = {k: v.split() for k, v in G.items()}
 SPR = {'spring': (.7, 170), 'soft': (1, 55), 'snap': (.45, 900), 'none': (1, 100000)}
 CFG = dict(kb='system', lang='ru', theme='dark', appear='scatter', spring='spring', speed=1, radius=.42,
            cell=1.0, grid=True, dots=30, dh=14, mode='normal', words=25, time=60, src='words', sents=3, level='mid',
-           text='Море', own='', marks=True, nums=False, strict=False, back=True, fs=20, lines=4, cursor='u',
+           text='Море', own='', marks=True, caps=True, nums=False, strict=False, back=True, fs=20, lines=4, cursor='u',
            color='white', weight=1, bgdots=True, stats=True, spaces=False)
 HIST = []
 DOTS = []
@@ -494,6 +494,7 @@ ROWS = [('Клавиатура', 'kb', [('Системная', 'system'), ('Фи
         ('Строк на экране', 'lines', [('2', 2), ('3', 3), ('4', 4), ('6', 6)]),
         ('Курсор', 'cursor', [('Черта', 'u'), ('Зачерк', 's'), ('Двойной', 'box')]),
         ('Точки вместо пробелов', 'spaces', [('Вкл', True), ('Выкл', False)]),
+        ('Большие буквы', 'caps', [('Учитывать', True), ('Не важно', False)]),
         ('Запятые и точки', 'marks', [('Вкл', True), ('Выкл', False)]),
         ('Числа в словах', 'nums', [('Вкл', True), ('Выкл', False)]),
         ('Строгий режим', 'strict', [('Вкл', True), ('Выкл', False)]),
@@ -524,7 +525,7 @@ class SetScr(Screen):
                 s.box.add_widget(TLabel(text=t, dim=True, left=True, size_hint_y=None, height=dp(22), font_size=dp(13)))
                 row = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(6)); bs = []
                 def pick(b, k=k, bs=bs):
-                    CFG[k] = b.val; save(); a = App.get_running_app(); a.dirty = a.dirty or k in ('lang', 'kb', 'marks', 'nums', 'strict', 'back')
+                    CFG[k] = b.val; save(); a = App.get_running_app(); a.dirty = a.dirty or k in ('lang', 'kb', 'marks', 'caps', 'nums', 'strict', 'back')
                     for x in bs: x.sel = x.val == b.val; x.d()
                     if k in ('theme', 'color', 'bgdots'): a.theme()
                     refresh_all()

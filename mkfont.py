@@ -26,20 +26,23 @@ def build(path, radius):
     glyphs['space'] = TTGlyphPen(None).glyph()
     R = radius / math.cos(math.pi / 8)
     for ch, rows in G.items():
-        name = 'u%04X' % ord(ch)
-        pen = TTGlyphPen(None)
-        for r, row in enumerate(rows):
-            bits = int(row, 32)
-            for c in range(5):
-                if bits & (16 >> c):
-                    x, y = c * 100 + 100, (6 - r) * 100 + 50
-                    pts = [(round(x + R * math.cos(-i * math.pi / 4)), round(y + R * math.sin(-i * math.pi / 4))) for i in range(8)]
-                    pen.qCurveTo(*pts, None)
-                    pen.closePath()
-        names.append(name)
-        glyphs[name] = pen.glyph()
-        cmap[ord(ch)] = name
-        cmap[ord(ch.lower())] = name
+        cases = [(ch, 1, R)]
+        if ch.isalpha():
+            cases.append((ch.lower(), 5 / 7, R * .8))  # строчные ниже заглавных
+        for char, scale, rad in cases:
+            name = 'u%04X' % ord(char)
+            pen = TTGlyphPen(None)
+            for r, row in enumerate(rows):
+                bits = int(row, 32)
+                for c in range(5):
+                    if bits & (16 >> c):
+                        x, y = c * 100 + 100, ((6 - r) * 100 + 50) * scale
+                        pts = [(round(x + rad * math.cos(-i * math.pi / 4)), round(y + rad * math.sin(-i * math.pi / 4))) for i in range(8)]
+                        pen.qCurveTo(*pts, None)
+                        pen.closePath()
+            names.append(name)
+            glyphs[name] = pen.glyph()
+            cmap[ord(char)] = name
     fb = FontBuilder(1000, isTTF=True)
     fb.setupGlyphOrder(names)
     fb.setupCharacterMap(cmap)
