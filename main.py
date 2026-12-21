@@ -21,8 +21,59 @@ from kivy.uix.scrollview import ScrollView
 from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
 
-MONO = os.path.join(os.path.dirname(kivy.__file__), 'data', 'fonts', 'RobotoMono-Regular.ttf')
-if not os.path.exists(MONO): MONO = 'Roboto'
+from kivy.core.clipboard import Clipboard
+from kivy.core.text import LabelBase
+from kivy.graphics import Point
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+def use_font(i):
+    f = os.path.join(HERE, 'dots%d.ttf' % i)
+    if os.path.exists(f): LabelBase.register('Roboto', f)
+use_font(1)
+
+SENT = {'ru': [s.strip() for s in '''Утром над рекой стоял густой туман.|Кот спит на тёплом окне и видит сны.|Мы вышли из дома, когда город ещё спал.|Хорошая привычка начинается с малого шага.|Дождь стучал по крыше до самого вечера.|Если спешить, ошибок станет только больше.|Старый маяк светил кораблям каждую ночь.|Она открыла книгу и забыла о времени.|Точность важнее скорости, скорость придёт позже.|Горячий чай согревает в холодный день.|Поезд медленно тронулся и увёз нас к морю.|Каждый день пальцы запоминают клавиши всё лучше.|Ветер принёс запах соли, водорослей и свободы.|Программист долго искал ошибку и нашёл лишнюю запятую.'''.split('|')],
+        'en': '''The morning fog was slowly leaving the river.|A small cat sleeps near the warm window.|Good habits start with one tiny step.|Rain kept tapping on the roof all night.|Accuracy comes first and speed will follow.|The old lighthouse guided ships through the dark.|She opened a book and forgot about the time.|Every day your fingers remember the keys better.|The train left the station and headed to the sea.|A quiet room helps you focus on the work.'''.split('|')}
+TEXTS = {'Море': 'Море было тихим и светлым. Волны лениво набегали на берег и уходили назад, оставляя мокрые камни. Вдали медленно шёл корабль, а над ним кружили чайки. Хотелось сидеть так долго и ни о чём не думать.',
+         'Космос': 'Ракета поднялась над степью и быстро превратилась в яркую точку. За тонкой стенкой корабля начиналась огромная тишина. Звёзды не мигали, а Земля казалась маленьким голубым шаром, на котором уместилась вся наша жизнь.',
+         'Город': 'Вечерний город зажигает окна одно за другим. Трамвай звенит на повороте, из пекарни пахнет свежим хлебом, дети спорят, чья очередь держать мяч. Обычный день подходит к концу и обещает вернуться завтра.',
+         'Лес': 'В лесу после дождя всё дышит. Капли срываются с веток, под ногами пружинит мох, где-то рядом стучит дятел. Тропинка петляет между соснами и выводит к маленькому озеру, в котором отражается небо.',
+         'English': 'The mountain road was narrow and quiet. Pine trees stood on both sides, and a cold stream ran below. We walked for hours, shared bread and water, and reached the top just before sunset.'}
+COLORS = {'white': ((1, 1, 1), (0, 0, 0)), 'red': ((1, .27, .23), (.8, .05, .05)), 'green': ((.3, 1, .45), (0, .45, .15)),
+          'amber': ((1, .72, .1), (.6, .35, 0)), 'blue': ((.35, .7, 1), (0, .3, .75))}
+def dotline(x1, y1, x2, y2, step=None):
+    n = max(1, int(math.hypot(x2 - x1, y2 - y1) / (step or dp(6))))
+    return [v for i in range(n + 1) for v in (x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n)]
+def dotrect(w):
+    return (dotline(w.x, w.y, w.right, w.y) + dotline(w.right, w.y, w.right, w.top) +
+            dotline(w.right, w.top, w.x, w.top) + dotline(w.x, w.top, w.x, w.y))
+def eq(a, b): return a.lower().replace('ё', 'е') == b.lower().replace('ё', 'е')
+def make_text(n=None):
+    src, lv = CFG['src'], CFG['level']
+    if src == 'own' or src == 'text':
+        t = CFG['own'] if src == 'own' else TEXTS.get(CFG['text'], TEXTS['Море'])
+        t = ' '.join(t.split()) or 'добавьте свой текст'
+    elif src == 'sent':
+        p = SENT['ru'] if CFG['lang'] == 'ru' else SENT['en'] if CFG['lang'] == 'en' else SENT['ru'] + SENT['en']
+        p = sorted(p, key=len); h = len(p) // 2
+        p = p[:h] if lv == 'easy' else p[h:] if lv in ('hard', 'pro') else p
+        t = ' '.join(random.choice(p) for _ in range(n or CFG['sents']))
+    else:
+        out = gen(n or CFG['words'])
+        for i in range(len(out)):
+            if (CFG['nums'] or lv == 'pro') and random.random() < .12: out[i] = str(random.randint(0, 2999))
+            if (CFG['punct'] or lv == 'pro') and random.random() < .18: out[i] += random.choice(',.!?;:')
+        return ' '.join(out)
+    if not CFG['punct'] and lv != 'pro': t = ' '.join(''.join(c for c in t if c.isalnum() or c in ' -').split())
+    return t
+def ask(title, value, done, multi=False):
+    a = App.get_running_app(); mv = ModalView(size_hint=(.92, .7 if multi else .35), pos_hint={'top': .97}, background='', background_color=a.bg, auto_dismiss=False)
+    b = BoxLayout(orientation='vertical', padding=dp(12), spacing=dp(8)); b.add_widget(TLabel(text=title, size_hint_y=None, height=dp(28)))
+    ti = TextInput(text=value, multiline=multi, input_filter=None if multi else 'int', background_color=a.bg, foreground_color=a.fg, cursor_color=a.fg, font_size=dp(16)); b.add_widget(ti)
+    def ok(*_): mv.dismiss(); done(ti.text.strip())
+    if multi: b.add_widget(Btn('Вставить из буфера', lambda x: setattr(ti, 'text', Clipboard.paste()), size_hint_y=None, height=dp(42)))
+    row = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(8)); row.add_widget(Btn('Отмена', lambda x: mv.dismiss())); row.add_widget(Btn('Готово', ok)); b.add_widget(row)
+    frame(b); mv.add_widget(b); mv.open()
+
 RU = ("и в не на он с что по это она этот но они мы как из который за свой его все так от для ты бы до вы да только весь ещё мой уже нет если или когда один быть может тот два время рука дело жизнь день человек слово место работа глаз сказать говорить знать стать видеть хотеть идти думать дом вода земля город мир друг голова сторона вопрос лицо страна случай ночь история дорога сила голос окно стол книга ребенок мать отец семья школа улица машина письмо музыка мысль право ответ часть начало конец утро вечер солнце небо море лес поле река гора камень дерево цветок птица собака кошка хлеб молоко чай сердце душа любовь счастье правда красота свобода имя группа система цель путь результат пример проблема решение форма жить любить делать работать читать писать смотреть слушать понимать помнить искать найти дать взять ждать играть учить начать открыть закрыть новый старый большой маленький хороший первый последний долгий короткий высокий светлый теплый быстро медленно очень всегда иногда сегодня завтра здесь там сейчас потом почти вместе снова далеко близко тихо громко просто можно нужно надо через после перед между около без под над при компьютер телефон клавиатура экран программа скорость печать текст буква клавиша тренировка упражнение точность ритм внимание терпение привычка пальцы осанка тишина порядок смысл ошибка успех шаг выбор победа память разговор встреча погода дождь снег ветер туман весна лето осень зима").split()
 EN = ("the be to of and a in that have it for not on with he as you do at this but his by from they we say her she or an will my one all would there their what so up out if about who get which go me when make can like time no just him know take people into year your good some could them see other than then now look only come its over think also back after use two how our work first well way even new want because any these give day most us keyboard speed typing practice finger screen word letter number simple quick brown fox jumps lazy dog river mountain window garden coffee morning evening silver golden bridge forest ocean planet rocket engine pencil paper music dream story train travel bright silent gentle strong steady rhythm focus accuracy improve learn write read answer question moment button system program").split()
 
@@ -36,7 +87,9 @@ G = {'0': '01110 10001 10011 10101 11001 10001 01110', '1': '00100 01100 00100 0
 G = {k: v.split() for k, v in G.items()}
 SPR = {'spring': (.7, 170), 'soft': (1, 55), 'snap': (.45, 900), 'none': (1, 100000)}
 CFG = dict(kb='system', lang='ru', theme='dark', appear='scatter', spring='spring', speed=1, radius=.42,
-           cell=1.0, grid=True, dots=30, dh=14, mode='normal', words=25, time=60)
+           cell=1.0, grid=True, dots=30, dh=14, mode='normal', words=25, time=60, src='words', sents=3, level='mid',
+           text='Море', own='', punct=False, nums=False, strict=False, back=True, fs=20, lines=4, cursor='u',
+           color='white', weight=1, bgdots=True, stats=True, spaces=False)
 HIST = []
 DOTS = []
 
@@ -50,6 +103,9 @@ def save():
     except Exception: pass
 def gen(n):
     p = RU if CFG['lang'] == 'ru' else EN if CFG['lang'] == 'en' else RU + EN
+    lv = CFG['level']
+    if lv == 'easy': p = [w for w in p if len(w) <= 4]
+    elif lv in ('hard', 'pro'): p = [w for w in p if len(w) >= 6]
     out, l = [], ''
     for _ in range(n):
         w = random.choice(p)
@@ -92,13 +148,14 @@ class Btn(ButtonBehavior, TLabel):
         with s.canvas.before:
             Color(*a.fg)
             if s.sel: Rectangle(pos=s.pos, size=s.size)
-            else: Line(rectangle=(s.x, s.y, s.width, s.height), width=dp(1.4), dash_length=dp(.1), dash_offset=dp(5), cap='round')
+            else: Point(points=dotrect(s), pointsize=dp(1.1))
+        s.font_size = max(dp(8), min(dp(14), (s.width - dp(8)) / (max(1, len(s.text)) * .6)))
 
 def frame(w):  # пунктир 4/3 dp
     def f(*_):
         a = App.get_running_app(); w.canvas.before.clear()
         with w.canvas.before:
-            Color(*a.dim); Line(rectangle=(w.x, w.y, w.width, w.height), dash_length=dp(4), dash_offset=dp(3))
+            Color(*a.dim); Point(points=dotrect(w), pointsize=dp(1))
     w.bind(pos=f, size=f); App.get_running_app().bind(dim=f); f()
 
 def cap(w, t):
@@ -220,44 +277,61 @@ class TypeScr(Screen):
         super().__init__(**kw)
         s.text = s.typed = ''; s.started = s.finished = False; s.ev = None; s.lines = []; s.starts = [0]; s.total = s.good = 0; s.t0 = 0
         Window.bind(on_textinput=s.wt, on_key_down=s.wk)
+    def row(s): return BoxLayout(size_hint_y=None, height=dp(36), spacing=dp(5))
     def build(s):
-        r = BoxLayout(orientation='vertical', padding=dp(12), spacing=dp(8)); s.add_widget(r)
-        top = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(6)); s.bm = []
-        for n, v in (('Обычная', 'normal'), ('Контрольное', 'control')):
-            b = Btn(n, s.setmode); b.val = v; s.bm.append(b); top.add_widget(b)
-        s.opts = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(6))
+        r = BoxLayout(orientation='vertical', padding=dp(10), spacing=dp(6)); s.add_widget(r)
+        top, src, lv = s.row(), s.row(), s.row(); s.opts = s.row(); s.groups = []
+        for box, key, items in ((top, 'mode', (('Обычная', 'normal'), ('На время', 'control'))),
+                                (src, 'src', (('Слова', 'words'), ('Фразы', 'sent'), ('Тексты', 'text'), ('Свой', 'own'))),
+                                (lv, 'level', (('Легко', 'easy'), ('Средне', 'mid'), ('Сложно', 'hard'), ('Эксперт', 'pro')))):
+            for n, v in items:
+                b = Btn(n, s.pick); b.key, b.val = key, v; s.groups.append(b); box.add_widget(b)
         s.big = DotDisplay(); s.dt = DotDisplay(); s.da = DotDisplay(); s.strip = Strip(size_hint_y=None)
-        mini = BoxLayout(size_hint_y=None, height=dp(64), spacing=dp(10))
-        mini.add_widget(cap(s.dt, 'время')); mini.add_widget(cap(s.da, 'точность'))
-        bigc = cap(s.big, 'слов в минуту'); bigc.size_hint_y = None; bigc.height = dp(120)
-        s.lab = TLabel(markup=True, font_name=MONO, font_size=dp(20), halign='left', valign='top', line_height=1.3)
+        s.stat = BoxLayout(size_hint_y=None, height=dp(72), spacing=dp(8))
+        for w, t in ((s.big, 'слов/мин'), (s.dt, 'время'), (s.da, 'точность')): s.stat.add_widget(cap(w, t))
+        s.lab = TLabel(markup=True, halign='left', valign='top', padding=(dp(8), dp(8)))
         s.lab.bind(size=s.onsize); frame(s.lab); s.lab.bind(on_touch_down=lambda w, t: (w.collide_point(*t.pos) and s.focus()))
-        s.hint = TLabel(dim=True, size_hint_y=None, height=dp(20), font_size=dp(12))
+        s.hint = TLabel(dim=True, size_hint_y=None, height=dp(16), font_size=dp(9))
         s.ti = TextInput(size_hint=(None, None), size=(dp(1), dp(1)), opacity=0, multiline=False, write_tab=False)
         s.ti.keyboard_suggestions = False; s.ti.bind(text=lambda i, v: s.on_ti(v))
-        for w in (top, s.opts, bigc, mini, s.strip, s.lab, s.hint, Btn('Заново', lambda b: s.new(), size_hint_y=None, height=dp(44)), s.ti): r.add_widget(w)
+        for w in (top, src, lv, s.opts, s.stat, s.strip, s.lab, s.hint, Btn('Заново', lambda b: s.new(), size_hint_y=None, height=dp(40)), s.ti): r.add_widget(w)
         App.get_running_app().bind(fg=lambda *_: s.render())
     def on_pre_enter(s):
         a = App.get_running_app()
         if not s.built: s.build(); s.built = True; a.dirty = True
         s.strip.height = dp(CFG['dh'] + 8); s.strip.draw(); s.mode_ui()
-        s.hint.text = 'Нажмите на текст, чтобы открыть клавиатуру' if CFG['kb'] == 'system' else 'Печатайте на физической клавиатуре'
-        if a.dirty and not s.started: a.dirty = False; Clock.schedule_once(lambda *_: s.new(), .05)
-        else: s.focus()
+        s.stat.height = dp(72) if CFG['stats'] else 0; s.stat.opacity = 1 if CFG['stats'] else 0
+        s.lab.font_size = dp(CFG['fs']); s.hint.text = 'нажми на текст, чтобы печатать'
+        if a.dirty: a.dirty = False; Clock.schedule_once(lambda *_: s.new(), .05)
+        else: s.wrap(); s.render(); s.focus()
     def on_leave(s): s.ti.focus = False
-    def setmode(s, b): CFG['mode'] = b.val; save(); s.mode_ui(); s.new()
+    def pick(s, b):
+        CFG[b.key] = b.val; save(); s.mode_ui(); s.new()
+        if b.val == 'own' and not CFG['own']: s.edit_own()
     def mode_ui(s):
-        for b in s.bm: b.sel = b.val == CFG['mode']; b.d()
+        for b in s.groups: b.sel = CFG[b.key] == b.val; b.d()
         s.opts.clear_widgets()
-        if CFG['mode'] == 'normal':
-            s.opts.add_widget(Btn('-', lambda b: s.step(-1), size_hint_x=.2)); s.wl = TLabel(text='%d слов' % CFG['words'])
-            s.opts.add_widget(s.wl); s.opts.add_widget(Btn('+', lambda b: s.step(1), size_hint_x=.2))
-        else:
-            for v in (15, 30, 60, 120, 300):
-                b = Btn('%dс' % v if v < 60 else '%dм' % (v // 60), s.settime, sel=v == CFG['time']); b.val = v; s.opts.add_widget(b)
-    def step(s, k):
-        w = CFG['words']; CFG['words'] = max(5, min(1000, w + k * (5 if w < 50 else 10 if w < 100 else 50))); save()
-        s.wl.text = '%d слов' % CFG['words']; s.new()
+        if CFG['mode'] == 'control':
+            for v in (15, 30, 60, 120):
+                b = Btn('%dс' % v, s.settime, sel=v == CFG['time']); b.val = v; s.opts.add_widget(b)
+            s.opts.add_widget(Btn('своё %dс' % CFG['time'], lambda b: ask('секунд', str(CFG['time']), lambda v: s.setnum('time', v, 36000))))
+        elif CFG['src'] in ('words', 'sent'):
+            k, name = ('words', 'слов') if CFG['src'] == 'words' else ('sents', 'фраз')
+            s.opts.add_widget(Btn('-', lambda b: s.setnum(k, CFG[k] - (5 if k == 'words' else 1), 10000), size_hint_x=.2))
+            s.opts.add_widget(Btn('%d %s' % (CFG[k], name), lambda b: ask('сколько ' + name, str(CFG[k]), lambda v: s.setnum(k, v, 10000))))
+            s.opts.add_widget(Btn('+', lambda b: s.setnum(k, CFG[k] + (5 if k == 'words' else 1), 10000), size_hint_x=.2))
+        elif CFG['src'] == 'text':
+            for n in TEXTS:
+                b = Btn(n, s.settext, sel=n == CFG['text']); s.opts.add_widget(b)
+        else: s.opts.add_widget(Btn('изменить свой текст', lambda b: s.edit_own()))
+    def setnum(s, k, v, top):
+        try: CFG[k] = max(1, min(top, int(v)))
+        except ValueError: return
+        save(); s.mode_ui(); s.new()
+    def edit_own(s):
+        def done(v): CFG['own'] = v[:20000]; save(); s.new()
+        ask('свой текст', CFG['own'], done, True)
+    def settext(s, b): CFG['text'] = b.text; save(); s.mode_ui(); s.new()
     def settime(s, b): CFG['time'] = b.val; save(); s.mode_ui(); s.new()
     def focus(s):
         if CFG['kb'] == 'system' and not s.finished: Clock.schedule_once(lambda *_: setattr(s.ti, 'focus', True), .1)
@@ -265,12 +339,13 @@ class TypeScr(Screen):
     def new(s):
         if s.ev: s.ev.cancel(); s.ev = None
         s.started = s.finished = False; s.typed = ''; s.total = s.good = 0; ctl = CFG['mode'] == 'control'
-        s.text = ' '.join(gen(80 if ctl else CFG['words'])); s.wrap(); s.ti.text = ''
+        n = {'words': 60, 'sent': 6}.get(CFG['src']) if ctl else None
+        s.text = make_text(n); s.wrap(); s.ti.text = ''
         s.big.clear(); s.big.set('0'); s.da.clear(); s.da.set('100%'); s.dt.clear(); s.dt.set(fmt(CFG['time']) if ctl else '0:00')
         s.strip.go(0); s.render(); s.focus()
     def onsize(s, *_): s.lab.text_size = s.lab.size; s.wrap(); s.render()
     def wrap(s):
-        cols = max(8, int(max(s.lab.width, dp(200)) / (s.lab.font_size * .62)) - 1); s.lines = []; st = pos = 0
+        cols = max(8, int((max(s.lab.width, dp(200)) - dp(16)) / (s.lab.font_size * .6)) - 1); s.lines = []; st = pos = 0
         for w in s.text.split(' '):
             end = pos + len(w)
             if end - st > cols and pos > st: s.lines.append((st, pos)); st = pos
@@ -279,19 +354,24 @@ class TypeScr(Screen):
     def render(s):
         if not s.lines: return
         a = App.get_running_app(); p = len(s.typed); li = max(0, bisect_right(s.starts, p) - 1)
-        fg, dm = hx(a.fg), hx(a.dim); out = []
-        for k in range(max(0, li - 1), min(len(s.lines), li + 3)):
+        fg, dm = hx(a.fg), hx(a.dim); bad = 'ff3b30' if CFG['color'] != 'red' else 'ffcc00'; out = []
+        first = max(0, li - 1)
+        for k in range(first, min(len(s.lines), first + CFG['lines'])):
             st, en = s.lines[k]; seq = []
             for i in range(st, en):
-                c = s.text[i]; sp = c == ' '
-                if i < p: ok = s.typed[i] == c; seq.append((fg, '' if ok else 's', '·' if (sp and not ok) else c))
-                elif i == p: seq.append((fg, 'u', '_' if sp else c))
-                else: seq.append((dm, '', c))
+                c = s.text[i]; sp = c == ' '; show = '·' if sp and CFG['spaces'] else c
+                if i < p:
+                    ok = eq(s.typed[i], c); seq.append((fg if ok else bad, '' if ok else 's', '·' if sp and not ok else show))
+                elif i == p: seq.append((fg, CFG['cursor'], '_' if sp else c))
+                else: seq.append((dm, '', show))
             ln = ''
             for (col, f), g in groupby(seq, key=lambda t: t[:2]):
-                ch = ''.join(t[2] for t in g); ch = '[%s]%s[/%s]' % (f, ch, f) if f else ch; ln += '[color=%s]%s[/color]' % (col, ch)
+                ch = ''.join(t[2] for t in g).replace('&', '&amp;').replace('[', '&bl;').replace(']', '&br;')
+                if f == 'box': ch = '[u][s]%s[/s][/u]' % ch
+                elif f: ch = '[%s]%s[/%s]' % (f, ch, f)
+                ln += '[color=%s]%s[/color]' % (col, ch)
             out.append(ln)
-        s.lab.text = '\n'.join(out)
+        s.lab.line_height = 1.4; s.lab.text = '\n'.join(out)
     def on_ti(s, v):
         if CFG['kb'] == 'system':
             if v != s.typed: s.apply(v)
@@ -303,15 +383,18 @@ class TypeScr(Screen):
     def apply(s, nv):
         if s.finished or not s.text: return
         nv = nv.replace('\n', '')[:len(s.text)]
+        if not CFG['back'] and not nv.startswith(s.typed): return
         if not s.started and nv: s.started = True; s.t0 = time.time(); s.ev = Clock.schedule_interval(s.tick, .5)
         for k in range(len(s.typed), len(nv)):
-            s.total += 1; s.good += nv[k] == s.text[k]
+            s.total += 1
+            if eq(nv[k], s.text[k]): s.good += 1
+            elif CFG['strict']: nv = nv[:k]; break
         s.typed = nv; s.render()
         if CFG['mode'] == 'normal':
             s.strip.go(len(nv) / len(s.text))
             if len(nv) >= len(s.text): s.finish()
-        elif len(s.text) - len(nv) < 150: s.text += ' ' + ' '.join(gen(40)); s.wrap()
-    def wpm(s, el): return sum(1 for i, c in enumerate(s.typed) if c == s.text[i]) / 5 / (el / 60) if el >= 1 else 0
+        elif len(s.text) - len(nv) < 150: s.text += ' ' + make_text({'words': 40, 'sent': 4}.get(CFG['src'])); s.wrap()
+    def wpm(s, el): return sum(1 for i, c in enumerate(s.typed) if eq(c, s.text[i])) / 5 / (el / 60) if el >= 1 else 0
     def acc(s): return round(s.good * 100 / s.total) if s.total else 100
     def tick(s, dt):
         el = time.time() - s.t0; ctl = CFG['mode'] == 'control'
@@ -323,7 +406,7 @@ class TypeScr(Screen):
         ctl = CFG['mode'] == 'control'; el = time.time() - s.t0; el = min(el, CFG['time']) if ctl else el
         s.finished = True; s.ti.focus = False
         if s.ev: s.ev.cancel(); s.ev = None
-        r = dict(d=time.time(), m=CFG['mode'], n=CFG['time'] if ctl else CFG['words'], w=round(s.wpm(el)), a=s.acc(),
+        r = dict(d=time.time(), m=CFG['mode'], n=CFG['time'] if ctl else len(s.text.split()), w=round(s.wpm(el)), a=s.acc(),
                  t=round(el), k=len(s.typed.split()), e=s.total - s.good)
         HIST.insert(0, r); del HIST[50:]; save(); s.result(r)
     def result(s, r):
@@ -345,9 +428,9 @@ class Chart(Widget):
         for i, x in enumerate(v): pts += [s.x + pad + W * i / max(1, len(v) - 1), s.y + pad + H * (x - lo) / (hi - lo)]
         with s.canvas:
             Color(*a.dim)
-            for y in (s.y + pad, s.y + pad + H): Line(points=[s.x + pad, y, s.right - pad, y], dash_length=dp(4), dash_offset=dp(3))
+            for y in (s.y + pad, s.y + pad + H): Point(points=dotline(s.x + pad, y, s.right - pad, y), pointsize=dp(1))
             Color(*a.fg)
-            if len(v) > 1: Line(points=pts, width=dp(1.1), dash_length=dp(.1), dash_offset=dp(6), cap='round')
+            for i in range(0, len(pts) - 2, 2): Point(points=dotline(*pts[i:i + 4]), pointsize=dp(1.4))
             for i in range(0, len(pts), 2): Ellipse(pos=(pts[i] - dp(3), pts[i + 1] - dp(3)), size=(dp(6), dp(6)), segments=10)
 
 class Card(ButtonBehavior, BoxLayout):
@@ -393,6 +476,18 @@ class HistScr(Screen):
 
 # ---------- настройки ----------
 ROWS = [('Клавиатура', 'kb', [('Системная', 'system'), ('Физическая', 'physical')]),
+        ('Цвет точек', 'color', [('Белый', 'white'), ('Красный', 'red'), ('Зелёный', 'green'), ('Янтарь', 'amber'), ('Синий', 'blue')]),
+        ('Толщина букв (после перезапуска)', 'weight', [('Тонкие', 0), ('Средние', 1), ('Жирные', 2)]),
+        ('Размер текста', 'fs', [('14', 14), ('17', 17), ('20', 20), ('25', 25), ('30', 30)]),
+        ('Строк на экране', 'lines', [('2', 2), ('3', 3), ('4', 4), ('6', 6)]),
+        ('Курсор', 'cursor', [('Черта', 'u'), ('Зачерк', 's'), ('Двойной', 'box')]),
+        ('Точки вместо пробелов', 'spaces', [('Вкл', True), ('Выкл', False)]),
+        ('Знаки препинания', 'punct', [('Вкл', True), ('Выкл', False)]),
+        ('Числа в словах', 'nums', [('Вкл', True), ('Выкл', False)]),
+        ('Строгий режим', 'strict', [('Вкл', True), ('Выкл', False)]),
+        ('Разрешить стирать', 'back', [('Да', True), ('Нет', False)]),
+        ('Счётчики сверху', 'stats', [('Вкл', True), ('Выкл', False)]),
+        ('Точечный фон', 'bgdots', [('Вкл', True), ('Выкл', False)]),
         ('Язык слов', 'lang', [('RU', 'ru'), ('EN', 'en'), ('Оба', 'mix')]),
         ('Тема', 'theme', [('Тёмная', 'dark'), ('Светлая', 'light')]),
         ('Появление часов', 'appear', [('Россыпь', 'scatter'), ('Волна', 'wave'), ('Диагональ', 'diag'), ('Сразу', 'instant')]),
@@ -417,9 +512,9 @@ class SetScr(Screen):
                 s.box.add_widget(TLabel(text=t, dim=True, left=True, size_hint_y=None, height=dp(22), font_size=dp(13)))
                 row = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(6)); bs = []
                 def pick(b, k=k, bs=bs):
-                    CFG[k] = b.val; save(); a = App.get_running_app(); a.dirty = a.dirty or k in ('lang', 'kb')
+                    CFG[k] = b.val; save(); a = App.get_running_app(); a.dirty = a.dirty or k in ('lang', 'kb', 'punct', 'nums', 'strict', 'back')
                     for x in bs: x.sel = x.val == b.val; x.d()
-                    if k == 'theme': a.theme()
+                    if k in ('theme', 'color', 'bgdots'): a.theme()
                     refresh_all()
                 for lab, v in items:
                     b = Btn(lab, pick, sel=CFG[k] == v); b.val = v; bs.append(b); row.add_widget(b)
@@ -429,15 +524,25 @@ class SetScr(Screen):
 class TT(App):
     fg = ColorProperty((1, 1, 1, 1)); bg = ColorProperty((0, 0, 0, 1)); dim = ColorProperty((.5, .5, .5, 1)); dirty = True
     def theme(s):
-        d = CFG['theme'] == 'dark'; s.fg = (1, 1, 1, 1) if d else (0, 0, 0, 1); s.bg = (0, 0, 0, 1) if d else (1, 1, 1, 1); Window.clearcolor = s.bg
+        d = CFG['theme'] == 'dark'; c = COLORS[CFG['color']][0 if d else 1]
+        s.fg = c + (1,); s.bg = (0, 0, 0, 1) if d else (1, 1, 1, 1); Window.clearcolor = s.bg; s.backdrop()
+    def backdrop(s, *_):
+        r = s.root
+        if not r: return
+        r.canvas.before.clear()
+        if CFG['bgdots']:
+            step = dp(18); pts = [v for i in range(int(r.width / step) + 1) for j in range(int(r.height / step) + 1) for v in (i * step, j * step)]
+            with r.canvas.before:
+                Color(*s.fg[:3], .13)
+                for i in range(0, len(pts), 30000): Point(points=pts[i:i + 30000], pointsize=dp(.8))
     def build(s):
-        load(); s.theme(); Window.softinput_mode = 'resize'
+        load(); use_font(CFG['weight']); s.theme(); Window.softinput_mode = 'resize'
         root = BoxLayout(orientation='vertical'); s.sm = ScreenManager(transition=NoTransition())
         for n, c in (('t', TypeScr), ('h', HistScr), ('s', SetScr)): s.sm.add_widget(c(name=n))
         nav = BoxLayout(size_hint_y=None, height=dp(52), padding=dp(6), spacing=dp(6)); s.nav = []
         for n, v in (('Печать', 't'), ('Итоги', 'h'), ('Настройки', 's')):
             b = Btn(n, lambda b: s.go(b.val)); b.val = v; s.nav.append(b); nav.add_widget(b)
-        root.add_widget(s.sm); root.add_widget(nav); s.go('t'); return root
+        root.add_widget(s.sm); root.add_widget(nav); root.bind(size=s.backdrop); s.go('t'); return root
     def go(s, n):
         s.sm.current = n
         for b in s.nav: b.sel = b.val == n; b.d()

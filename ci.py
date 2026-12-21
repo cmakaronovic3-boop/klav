@@ -21,7 +21,8 @@ def run(*cmd, **kw):
 
 run('sudo', 'apt-get', 'update')
 run('sudo', 'apt-get', 'install', '-y', *APT)
-run('pip', 'install', 'buildozer==1.5.0', 'cython<3', 'setuptools')
+run('pip', 'install', 'buildozer==1.5.0', 'cython<3', 'setuptools', 'fonttools')
+run('python', 'mkfont.py')
 
 # buildozer ищет sdkmanager в tools/bin и сам тянет build-tools rc, которых нет,
 # поэтому ставим SDK заранее
